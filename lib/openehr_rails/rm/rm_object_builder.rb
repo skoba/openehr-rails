@@ -267,7 +267,7 @@ module OpenehrRails
             value: dv.original_value
           )
         when 'DV_TIME'
-          OpenEHR::RM::DataTypes::Quantity::DateTime::DvTime.new(value: dv.time_value.strftime('%H:%M:%S'))
+          OpenEHR::RM::DataTypes::Quantity::DateTime::DvTime.new(value: dv.original_value)
         when 'DV_DATE_TIME'
           stored_dv_date_time(dv)
         when 'DV_DURATION'

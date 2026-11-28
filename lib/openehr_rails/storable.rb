@@ -235,7 +235,9 @@ module OpenehrRails
         }
       when 'DV_BOOLEAN'
         { '_type' => 'DV_BOOLEAN', 'value' => value }
-      when 'DV_DATE', 'DV_TIME', 'DV_DATE_TIME'
+      when 'DV_TIME'
+        { '_type' => 'DV_TIME', 'value' => DvTimeValue.call(value) }
+      when 'DV_DATE', 'DV_DATE_TIME'
         time_value = value.respond_to?(:iso8601) ? value.iso8601 : value.to_s
         { '_type' => field[:rm_type], 'value' => time_value }
       else

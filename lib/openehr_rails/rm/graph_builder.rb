@@ -187,7 +187,9 @@ module OpenehrRails
           # date_value is the earliest day it covers.
           { date_value: parse_date(hash['value']), text_value: iso_string(hash['value']) }
         when 'DV_TIME'
-          { time_value: hash['value'] }
+          # text_value keeps the committed string (offset, precision, fraction;
+          # #137); time_value is the column's reading of it.
+          { time_value: hash['value'], text_value: iso_string(hash['value']) }
         when 'DV_DATE_TIME'
           # text_value keeps the committed ISO 8601 string (partial precision,
           # UTC offset); datetime_value is the normalized instant (#63).

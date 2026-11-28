@@ -117,8 +117,14 @@ module OpenehrRails
 
       def value = time_value
 
+      # The string as committed (#137); rows written before #137 have no
+      # text_value and read back from time_value as hh:mm:ss.
+      def original_value
+        text_value.presence || time_value.strftime('%H:%M:%S')
+      end
+
       def to_canonical_hash
-        { '_type' => 'DV_TIME', 'value' => time_value.strftime('%H:%M:%S') }
+        { '_type' => 'DV_TIME', 'value' => original_value }
       end
     end
 
