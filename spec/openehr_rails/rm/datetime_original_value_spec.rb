@@ -11,8 +11,7 @@ require 'openehr_rails'
 # docs/design/63-datetime-precision-plan.md: no new column, no migration);
 # datetime_value stays the normalized instant used for SQL and ordering.
 #
-# AQL keeps receiving the normalized UTC value until the upstream
-# DvDateTime#magnitude offset fix is released (R-20261126-14 answer 2).
+# AQL receives the committed string too since #92 (openehr >= 2.10.0).
 # rubocop:disable-next RSpec/DescribeClass -- the behavior spans GraphBuilder, CanonicalSerializer, RmObjectBuilder and the AQL adapter
 describe 'DV_DATE_TIME original value (#63)' do
   def canonical_with(value)
@@ -82,12 +81,12 @@ describe 'DV_DATE_TIME original value (#63)' do
     expect(row.datetime_value).to eq(Time.utc(2026, 3, 1, 1, 0, 0))
   end
 
-  it 'hands AQL the normalized UTC value until the upstream offset fix' do # regression pin
+  it 'hands AQL the committed string' do # bug: red before #92 (2026-03-01T01:00:00Z)
     committed('2026-03-01T10:00:00+09:00')
     dataset = OpenehrRails::Aql::DatasetAdapter.build
     rm = dataset.each_ehr.flat_map(&:compositions).first
 
-    expect(rm_value(rm)).to eq('2026-03-01T01:00:00Z')
+    expect(rm_value(rm)).to eq('2026-03-01T10:00:00+09:00')
   end
 
   it 'serializes a row written before #63 (no text_value) as the UTC instant' do # regression pin

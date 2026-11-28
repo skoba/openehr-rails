@@ -8,7 +8,7 @@ require_relative '../storable_spec_model'
 
 # Issue #46, proposals 1 and 2 (anlage upstream candidate 16): a canonical
 # composition's context.start_time and context.setting are persisted and read back.
-# other_context (proposal 3) and the CanonicalSerializer round trip stay open.
+# The CanonicalSerializer round trip came with #121; other_context (proposal 3) stays open.
 describe OpenehrRails::Rm::CompositionCommitter do
   let(:context) do
     {
@@ -57,10 +57,11 @@ describe OpenehrRails::Rm::CompositionCommitter do
 
     # bug: red before #46 (one row holding nil), then pending until openehr
     # 2.6.0 could navigate EVENT_CONTEXT; green since the ~> 2.6 floor (#83).
+    # As committed since #92 (before: the UTC instant 2026-03-15T00:30:00Z).
     it 'answers SELECT c/context/start_time/value' do
       described_class.commit(canonical_hash, uid: 'ctx-3')
 
-      expect(select('c/context/start_time/value')).to eq([['2026-03-15T00:30:00Z']])
+      expect(select('c/context/start_time/value')).to eq([['2026-03-15T09:30:00+09:00']])
     end
 
     # bug: red before #46 (0 rows), then pending until openehr 2.6.1 could

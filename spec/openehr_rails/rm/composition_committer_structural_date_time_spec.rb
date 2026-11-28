@@ -135,11 +135,11 @@ describe OpenehrRails::Rm::CompositionCommitter do
       expect(event.event_time).to eq(Time.utc(2026, 3, 1, 0, 30))
     end
 
-    # regression pin (#106, #92 waiting): AQL SELECT returns the normalized instant.
-    it 'answers AQL with the normalized instant' do
+    # bug: red before #92 (AQL SELECT returned the normalized instant 2026-03-01T00:30:00Z).
+    it 'answers AQL with the time as committed' do
       commit(canonical(time: '2026-03-01T09:30:00+09:00'))
 
-      expect(rows('o/data/events/time/value')).to eq([['2026-03-01T00:30:00Z']])
+      expect(rows('o/data/events/time/value')).to eq([['2026-03-01T09:30:00+09:00']])
     end
   end
 

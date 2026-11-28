@@ -92,12 +92,10 @@ describe OpenehrRails::Aql::Executor, '.execute' do
 
     rows = OpenehrRails::Aql.execute(query).rows
 
-    # The naive input is read as UTC and comes back as UTC (#109,
-    # R-20261127-31: a value without an offset counts as UTC, as the openehr
-    # gem orders it). Before #109 it was parsed in the process's local zone
-    # (`2026-01-31T15:00:00Z` under JST). Pinned as the instant, not as the
-    # literal string.
-    expect(rows.size).to eq(1)
-    expect(Time.iso8601(rows.first.first)).to eq(Time.utc(2026, 2, 1))
+    # #92: SELECT returns the value as committed, without an offset; the
+    # comparison with a literal without an offset is by the written
+    # components (openehr >= 2.10.0). Before #92 it came back as the UTC
+    # instant 2026-02-01T00:00:00Z (#109).
+    expect(rows).to eq([['2026-02-01T00:00:00']])
   end
 end
