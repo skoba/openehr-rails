@@ -25,7 +25,7 @@ module OpenehrRails
           uid: @record.uid,
           owner: @record,
           ehr: materialize_ehr,
-          context_start_time: @record.try(:composed_at)
+          context_start_time: save_time
         )
       end
 
@@ -43,6 +43,13 @@ module OpenehrRails
       end
 
       private
+
+      # The save time as the record writes it into EVENT.time (#139), so the
+      # context's start_time is recorded as the same string.
+      def save_time
+        time = @record.try(:composed_at)
+        time && OpenehrRails::EventTimes.string(time)
+      end
 
       def canonical_hash
         if @record.respond_to?(:rm_composition) && @record.rm_composition

@@ -57,7 +57,8 @@ bin/rails db:seed   # テンプレートを openehr_templates のテーブルに
 
 scaffold のフォームには、イベントの時刻の入力がありません。そのため、記録は
 保存の時刻(`composed_at`)を、`HISTORY.origin` と `EVENT.time`、context の
-`start_time` に書きます。context の setting は `OpenehrRails.default_setting` です
+`start_time` に、ホストの `Time.zone` の時刻で、時刻帯つきで書きます(アプリが
+時刻帯を設定していなければ UTC)。context の setting は `OpenehrRails.default_setting` です
 (initializer でほかの openehr の setting の符号を設定しなければ `238` other care。
 その用語に無い符号は、起動のときにエラーになります)。openEHR の REST API
 (`/openehr/v1`)で commit する composition は、`HISTORY.origin` と `EVENT.time` を、

@@ -56,7 +56,8 @@ available), allowing arbitrary archetype elements to be queried
 
 The scaffolded form has no input for the event time, so a record writes its
 save time (`composed_at`) into `HISTORY.origin` and `EVENT.time`, and into
-the context's `start_time`. The context's setting is
+the context's `start_time`, in the host's `Time.zone` with its offset (UTC
+when the application sets no time zone). The context's setting is
 `OpenehrRails.default_setting` (`238` other care unless the initializer sets
 another openehr setting code; a code outside that group raises at boot). A
 composition committed through the openEHR REST API (`/openehr/v1`) must carry
