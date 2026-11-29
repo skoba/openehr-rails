@@ -35,9 +35,13 @@ module OpenehrRails
       end
 
       # A new commit must carry the mandatory date-times and the context's
-      # setting (#121); a logical delete re-commits the stored head as it is.
+      # setting (#121), and nothing it would not store (#46: other_context); a
+      # logical delete re-commits the stored head as it is.
       def commit(deleting: false)
-        RequiredAttributes.check!(@canonical_hash, context_start_time: @context_start_time) unless deleting
+        unless deleting
+          RequiredAttributes.check!(@canonical_hash, context_start_time: @context_start_time)
+          UnsupportedAttributes.check!(@canonical_hash)
+        end
         ActiveRecord::Base.transaction do
           previous = head_composition
           composition = create_composition
