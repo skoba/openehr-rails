@@ -11,7 +11,9 @@
   Records saved before keep their UTC strings; the instant is the same,
   and openehr's AQL compares the written components (a date-only
   condition compares the written date). The context_start_time column
-  now holds the instant to the second, as the written string does.
+  now holds the instant to the second, as the written string does, so
+  two records saved within the same second have no defined order by the
+  context's start_time.
 
 Semver: minor (expected; decided at the inventory). The values written
 change on hosts that set a time zone; no signature change.
