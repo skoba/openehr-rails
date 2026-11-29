@@ -18,6 +18,7 @@ module OpenehrRails
       rescue_from StandardError, with: :render_error
       rescue_from ActiveRecord::RecordInvalid, with: :render_invalid
       rescue_from OpenehrRails::Rm::MissingRequiredAttributes, with: :render_invalid
+      rescue_from OpenehrRails::Rm::UnsupportedAttributes, with: :render_invalid
       rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
       rescue_from PreconditionFailed, with: :render_precondition_failed
 

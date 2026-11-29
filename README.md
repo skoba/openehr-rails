@@ -63,7 +63,8 @@ another openehr setting code; a code outside that group raises at boot). A
 composition committed through the openEHR REST API (`/openehr/v1`) must carry
 `HISTORY.origin` and `EVENT.time`, and, when it has a context, its
 `start_time` and `setting`; one without them is refused with 422 naming the
-missing paths. REST, FHIR and AQL `SELECT` return these date-times and the context as
+missing paths. The context's `other_context` is not stored yet, so a commit
+carrying it is refused with 422 too (#46). REST, FHIR and AQL `SELECT` return these date-times and the context as
 committed, partial values and offsets included. AQL `WHERE` and `ORDER BY`
 compare them as the openehr gem does: by the written components, applying
 offsets only when both sides have one, and ordering by the earliest instant.

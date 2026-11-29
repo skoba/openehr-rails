@@ -40,7 +40,8 @@ module OpenehrRails
       end
 
       # EVENT_CONTEXT's start_time and setting, stored on the composition row.
-      # other_context (an ITEM_STRUCTURE) is not persisted yet (#46, proposal 3).
+      # other_context (an ITEM_STRUCTURE) is not persisted yet; CompositionCommitter
+      # refuses a commit carrying it (UnsupportedAttributes, #46; storing it is #141).
       # The committed start_time string, and that a context was committed at
       # all, go into the row's `extra` (#121).
       def context_attributes
