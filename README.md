@@ -64,8 +64,8 @@ composition committed through the openEHR REST API (`/openehr/v1`) must carry
 `HISTORY.origin` and `EVENT.time`, and, when it has a context, its
 `start_time` and `setting`; one without them is refused with 422 naming the
 missing paths. The context's `other_context` is stored and returned by REST
-and `to_rm` as committed; AQL paths into it are not supported yet (they raise
-`OpenehrRails::Aql::UnsupportedFeature`, #141). REST, FHIR and AQL `SELECT` return these date-times and the context as
+and `to_rm` as committed, and AQL reaches paths into it
+(`c/context/other_context[at0001]/...`, #141). REST, FHIR and AQL `SELECT` return these date-times and the context as
 committed, partial values and offsets included. AQL `WHERE` and `ORDER BY`
 compare them as the openehr gem does: by the written components, applying
 offsets only when both sides have one, and ordering by the earliest instant.

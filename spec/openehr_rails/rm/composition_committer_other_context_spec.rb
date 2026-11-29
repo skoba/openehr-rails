@@ -11,9 +11,8 @@ require_relative '../../../app/controllers/openehr_rails/openehr_api/composition
 # #141 stage 1 (plan docs/design/141-other-context-storage-plan.md sections
 # 2-5; R-20261129-6): the context's other_context is stored as a node subtree
 # (no migration) and read back through REST, to_rm and the data values'
-# paths. #46's refusal (PR #142) is lifted. AQL paths into it stay refused by
-# the openehr gem (stage 2, after an openehr release), so they raise rather
-# than answer empty.
+# paths. #46's refusal (PR #142) is lifted. Stage 2 (R-20261129-13): AQL
+# reaches paths into it, on openehr 2.12.0 and later.
 describe OpenehrRails::Rm::CompositionCommitter do
   let(:ehr) { OpenehrRails::Rm::Ehr.find_or_create_by!(ehr_id: 'ehr-141') }
   let(:setting) do
@@ -122,16 +121,41 @@ describe OpenehrRails::Rm::CompositionCommitter do
     expect(record.rm_graph.to_canonical_hash['context']).not_to have_key('other_context')
   end
 
-  # stage-1 pin (R-20261129-6 answer 2): AQL into other_context raises; it does
-  # not answer empty. Stage 2 replaces this once openehr navigates it.
-  it 'raises UnsupportedFeature for an AQL path into other_context' do
-    commit(canonical(other: other_context))
+  # #141 stage 2 (R-20261129-13): AQL navigates other_context once openehr
+  # does (2.12.0). Replaces stage 1's UnsupportedFeature pin.
+  describe 'AQL into other_context' do
+    let(:from) { 'FROM EHR e CONTAINS COMPOSITION c' }
 
-    expect do
-      OpenehrRails::Aql::Executor.execute(
-        'SELECT c/context/other_context[at0001]/items[at0002]/value/value FROM EHR e CONTAINS COMPOSITION c'
-      )
-    end.to raise_error(OpenehrRails::Aql::UnsupportedFeature, /other_context/)
+    def rows(aql)
+      OpenehrRails::Aql::Executor.execute(aql).rows
+    end
+
+    before do
+      commit(canonical(other: other_context))
+      commit(canonical)
+    end
+
+    # enhancement: red before #141 stage 2 (UnsupportedFeature).
+    it 'SELECTs an ELEMENT value in other_context' do
+      result = rows("SELECT c/context/other_context[at0001]/items[at0002]/value/value #{from}")
+
+      expect(result).to contain_exactly(['invented note'], [nil])
+    end
+
+    # enhancement: red before #141 stage 2 (UnsupportedFeature).
+    it 'SELECTs an ELEMENT value under a CLUSTER in other_context' do
+      path = 'c/context/other_context[at0001]/items[at0003]/items[at0004]/value/value'
+
+      expect(rows("SELECT #{path} #{from}")).to contain_exactly(['invented inner'], [nil])
+    end
+
+    # enhancement: red before #141 stage 2 (UnsupportedFeature).
+    it 'matches an other_context value in WHERE' do
+      path = 'c/context/other_context[at0001]/items[at0002]/value/value'
+      result = rows("SELECT #{path} #{from} WHERE #{path} = 'invented note'")
+
+      expect(result).to eq([['invented note']])
+    end
   end
 
   # R-20261129-6 answer 3: the class and its 422 handler stay; nothing is refused now.
