@@ -23,6 +23,10 @@ module OpenehrRails
       has_many :content_nodes, -> { where(parent_id: nil, rm_attribute_name: 'content').order(:position) },
                class_name: 'OpenehrRails::Rm::Node', foreign_key: :composition_id,
                inverse_of: :composition
+      # EVENT_CONTEXT.other_context's root node (#141); not part of content.
+      has_one :other_context_node, -> { where(parent_id: nil, rm_attribute_name: 'other_context') },
+              class_name: 'OpenehrRails::Rm::Node', foreign_key: :composition_id,
+              inverse_of: false
       has_one :version, class_name: 'OpenehrRails::Rm::Version',
                         foreign_key: :composition_id, inverse_of: :composition,
                         dependent: :destroy
