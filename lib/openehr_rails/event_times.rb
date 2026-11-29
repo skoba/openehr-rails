@@ -7,15 +7,23 @@ module OpenehrRails
   # scaffolded form has no input for the event time, so the record's own
   # `composed_at` -- a value the record holds -- is what it records; reads no
   # longer fill these in from the clock. A time already present is kept.
-  # Written in UTC, as the context's start_time reads back from the same
-  # composed_at (GraphPersister passes it as a Time).
+  # Written in the host's Time.zone, with its offset (#139); in UTC when the
+  # host has set none. GraphPersister passes the same string as the
+  # context's start_time.
   module EventTimes
     module_function
 
     def stamp!(content, time)
-      value = time.respond_to?(:getutc) ? time.getutc.iso8601 : time.to_s
+      value = string(time)
       Array(content).each { |node| walk(node, nil, value) }
       content
+    end
+
+    # The save time as written: ISO 8601 in Time.zone, or UTC without one.
+    def string(time)
+      return time.to_s unless time.respond_to?(:iso8601)
+
+      (Time.zone ? time.in_time_zone(Time.zone) : time.getutc).iso8601
     end
 
     def walk(node, attribute, value)
