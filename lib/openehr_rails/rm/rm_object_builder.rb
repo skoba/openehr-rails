@@ -62,20 +62,11 @@ module OpenehrRails
         'ELEMENT' => OpenEHR::RM::DataStructures::ItemStructure::Representation::Element
       }.freeze
 
-      # normalize_date_times: true rebuilds DV_DATE_TIME values from the
-      # normalized UTC instant instead of the committed string. The AQL
-      # adapter asks for it for two reasons (#63, #92):
-      # 1. openehr's DvDateTime#magnitude applied a positive UTC offset with
-      #    the wrong sign -- fixed in openehr 2.8.0;
-      # 2. openehr's AQL compares `.../value` with a literal as ISO 8601 text
-      #    (still so in 2.9.0), and only uniform UTC strings make that text
-      #    order match instant order; comparing the date-time itself with a
-      #    literal raises instead.
-      # Drop the option only once an openehr release compares date-times in
-      # AQL conditions and is the gemspec's lower bound (R-20261127-19).
-      def initialize(composition, normalize_date_times: false)
+      # DV_DATE_TIME / DV_DATE values and the structural date-times are rebuilt
+      # from the committed string, for to_rm and for AQL alike (#63, #121, #92):
+      # openehr >= 2.10.0 compares and orders them in AQL as written.
+      def initialize(composition)
         @composition = composition
-        @normalize_date_times = normalize_date_times
       end
 
       def call
@@ -273,7 +264,7 @@ module OpenehrRails
           OpenEHR::RM::DataTypes::Basic::DvBoolean.new(value: dv.boolean_value)
         when 'DV_DATE'
           OpenEHR::RM::DataTypes::Quantity::DateTime::DvDate.new(
-            value: @normalize_date_times ? dv.date_value.iso8601 : dv.original_value
+            value: dv.original_value
           )
         when 'DV_TIME'
           OpenEHR::RM::DataTypes::Quantity::DateTime::DvTime.new(value: dv.time_value.strftime('%H:%M:%S'))
@@ -328,7 +319,7 @@ module OpenehrRails
       end
 
       def stored_dv_date_time(row)
-        dv_date_time(@normalize_date_times ? row.datetime_value : row.original_value)
+        dv_date_time(row.original_value)
       end
 
       # [value, code] of the committed category (#124), else the configured
@@ -348,11 +339,8 @@ module OpenehrRails
         OpenehrRails.default_setting.reverse
       end
 
-      # The recorded string (#121) unless date-times are normalized for AQL
-      # (#106), else the instant.
+      # The recorded string (#121), else the instant (rows stored before #121).
       def recorded_time(row, name, instant)
-        return instant if @normalize_date_times
-
         RecordedTimes.recorded(row, name) || instant
       end
 
