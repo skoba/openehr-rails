@@ -7,6 +7,91 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-29
+
+> **Upgrade note.** No migration. **Requires openehr ~> 2.10** (was
+> `~> 2.6, >= 2.6.1`). Things a host app can see:
+> (1) AQL gets date-times as committed (#92). `SELECT` returns DV_DATE,
+> DV_DATE_TIME, `EVENT.time`, `HISTORY.origin` and `EVENT_CONTEXT.start_time`
+> as written, not as a UTC instant. `WHERE` and `ORDER BY` follow openehr
+> 2.10.0's rule, so results change where the stored value and the literal
+> differ in offset or precision: `2026-03-01T08:00:00+09:00` now matches
+> `>= '2026-03-01'`. A literal that is not ISO 8601 raises
+> `OpenehrRails::Aql::UnsupportedFeature`. `Rm::Composition#to_rm` no longer
+> takes `normalize_date_times:`; callers passing it must drop it;
+> (2) a `/openehr/v1` commit (POST or PUT) whose `context` has an
+> `other_context` is refused with 422 (`OpenehrRails::Rm::UnsupportedAttributes`,
+> naming `/context/other_context`). It used to get 201 while the
+> `other_context` was not stored. Leave it out to commit (#46);
+> (3) DV_TIME comes back as committed, offset and precision included (#137);
+> (4) on an application with `config.time_zone` set, a scaffold record writes
+> its save time in that zone with its offset instead of in UTC (#139).
+> Rows stored before this release keep what they were written with: rows
+> written before #63/#121 (date-times) or #137 (DV_TIME) have no committed
+> string and still read back as the stored instant or `hh:mm:ss`.
+
+### Changed
+- AQL: DV_DATE_TIME and DV_DATE values, and `EVENT.time`, `HISTORY.origin`
+  and `EVENT_CONTEXT.start_time`, reach openehr's AQL engine as committed
+  instead of as the normalized UTC instant. `SELECT` returns them as written
+  (`2026-03-01` stays `2026-03-01`; `2026-03-01T10:00:00+09:00` stays as
+  written). `WHERE` and `ORDER BY` follow openehr 2.10.0 for both the value
+  itself and `.../value`: compare by the written components, only those both
+  sides have; apply offsets only when both sides have one; order by the
+  earliest instant, the coarser value first on a tie. Rows written before
+  #63 (or, for the structural date-times, before #121) have no committed
+  string and still give the UTC instant (#92).
+- `Rm::Composition#to_rm` no longer takes `normalize_date_times:` (#92).
+- openehr dependency: `~> 2.10` (#92).
+- A commit whose context carries `other_context` is refused instead of being
+  accepted and silently dropped. `CompositionCommitter` raises
+  `OpenehrRails::Rm::UnsupportedAttributes` (its `paths` name
+  `/context/other_context`), and `/openehr/v1` answers create and update with
+  422 and `not stored yet: /context/other_context; commit without it`. A
+  logical delete is not checked. Scaffolded records (`Storable`) write no
+  `other_context` and are not affected. Storing and reading it back is #141
+  (#46).
+- A scaffolded record writes its save time (`composed_at`) into
+  `HISTORY.origin`, `EVENT.time` and the context's `start_time` in the host's
+  `Time.zone`, with its offset (`2026-03-01T09:30:00+09:00` under Tokyo),
+  instead of converting it to UTC. The context's `start_time` is recorded as
+  that same string. No setting is added: an application that sets no time
+  zone (Rails' default UTC, or no `Time.zone`) writes UTC as before. Records
+  saved before keep their UTC strings; the instant is the same. The
+  `context_start_time` column now holds the instant to the second, as the
+  written string does, so two records saved within the same second have no
+  defined order by the context's start_time (#139).
+
+### Fixed
+- DV_TIME keeps the value as committed, as DV_DATE and DV_DATE_TIME already
+  do: REST, `to_rm` and AQL `SELECT` return `10:30:00+09:00`, `10:30:00Z`,
+  `10:30`, `10` and `10:30:15.5` unchanged. Before, the value was rebuilt
+  from the time column as `hh:mm:ss`: an offset moved it to UTC
+  (`10:30:00+09:00` came back as `01:30:00`), and missing minutes, seconds
+  and the fraction were added or dropped. The string lives in the existing
+  `text_value` column. Rows stored before have no committed string and still
+  read back as `hh:mm:ss` (an offset already moved to UTC stays moved) (#137).
+- A scaffolded `time` column writes its DV_TIME without the column's
+  placeholder date (`09:30` is `09:30:00`, not `2000-01-01T09:30:00Z`), with
+  the fraction when there is one and the offset when it is not UTC. A record
+  saved before keeps the cached `rm_composition` value it was written with
+  until it is saved again (#137).
+
+### Security
+- `OpenehrRails::Opt::Parser` passes the openehr gem's
+  `OpenEHR::Parser::Base::SAFE_PARSE_OPTIONS` (RECOVER | NONET | BIG_LINES,
+  without NOENT or DTDLOAD) to Nokogiri by name when reading an OPT. It relied
+  on Nokogiri's defaults, which are the same value, so behaviour does not
+  change. Specs now pin that an OPT read or uploaded through the admin screen
+  (`TemplateUploader`) resolves no external entity and loads no external DTD
+  subset (#133).
+
+### Known limitations
+- The context's `other_context` cannot be committed yet (refused with 422,
+  above). AQL paths into it are not supported by the openehr gem either
+  (#141).
+- The compact DV_TIME form (`103000`) is refused, as before (`docs/backlog.md`).
+
 ## [0.15.0] - 2026-11-28
 
 > **Upgrade note.** No migration, and no dependency change. Things a host app
