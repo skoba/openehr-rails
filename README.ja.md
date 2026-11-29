@@ -63,8 +63,9 @@ scaffold のフォームには、イベントの時刻の入力がありませ�
 その用語に無い符号は、起動のときにエラーになります)。openEHR の REST API
 (`/openehr/v1`)で commit する composition は、`HISTORY.origin` と `EVENT.time` を、
 context があるときはその `start_time` と `setting` も持つ必要があります。無いものは、
-足りないパスを書いた 422 で断ります。context の `other_context` は、まだ保存しないので、
-それを持つ commit も 422 で断ります(#46)。REST と FHIR と AQL の `SELECT` は、これらの日時と
+足りないパスを書いた 422 で断ります。context の `other_context` は保存し、REST と `to_rm` で
+commit したとおりに返します。AQL でその中のパスを引くことは、まだできません
+(`OpenehrRails::Aql::UnsupportedFeature` になります。#141)。REST と FHIR と AQL の `SELECT` は、これらの日時と
 context を、部分的な値も時刻帯も含めて、commit したとおりに返します。AQL の
 `WHERE` と `ORDER BY` は、openehr の gem のとおりに比べます。書かれた成分で比べ、
 時刻帯は両方にあるときだけ当て、並べるのは、いちばん早い時点の順です。

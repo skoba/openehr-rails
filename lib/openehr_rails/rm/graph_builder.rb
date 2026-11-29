@@ -40,8 +40,7 @@ module OpenehrRails
       end
 
       # EVENT_CONTEXT's start_time and setting, stored on the composition row.
-      # other_context (an ITEM_STRUCTURE) is not persisted yet; CompositionCommitter
-      # refuses a commit carrying it (UnsupportedAttributes, #46; storing it is #141).
+      # other_context (an ITEM_STRUCTURE) is a node subtree instead (#141, build!).
       # The committed start_time string, and that a context was committed at
       # all, go into the row's `extra` (#121).
       def context_attributes
@@ -61,10 +60,21 @@ module OpenehrRails
           build_node(composition, nil, 'content', entry_hash, index,
                      "/content[#{entry_hash['archetype_node_id']}]")
         end
+        build_other_context(composition)
         composition
       end
 
       private
+
+      # EVENT_CONTEXT.other_context, as one root node subtree beside content
+      # (#141, plan section 2): parent nil, rm_attribute_name other_context.
+      def build_other_context(composition)
+        context = @hash['context']
+        tree = context['other_context'] if context.is_a?(Hash)
+        return unless tree.is_a?(Hash)
+
+        build_node(composition, nil, 'other_context', tree, 0, child_path('/context', 'other_context', tree))
+      end
 
       def build_node(composition, parent, attribute, hash, position, path)
         rm_type = hash['_type'] || infer_type(attribute, parent, hash)
@@ -135,7 +145,7 @@ module OpenehrRails
         when 'data'
           parent.is_a?(Observation) ? 'HISTORY' : 'ITEM_TREE'
         when 'events' then 'POINT_EVENT'
-        when 'state', 'protocol', 'description' then 'ITEM_TREE'
+        when 'state', 'protocol', 'description', 'other_context' then 'ITEM_TREE'
         when 'activities' then 'ACTIVITY'
         when 'items' then hash.key?('value') ? 'ELEMENT' : 'CLUSTER'
         else

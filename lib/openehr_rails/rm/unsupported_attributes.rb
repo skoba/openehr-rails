@@ -7,17 +7,16 @@ module OpenehrRails
     # message names each path; /v1 answers it with 422, as it does
     # MissingRequiredAttributes.
     #
-    # Only the context's other_context for now (plan
-    # docs/design/46-other-context-plan.md section 2, option A). Remove it
-    # from +check!+ in the PR that stores and reads it back (#141).
+    # It refused the context's other_context until #141 stored it
+    # (docs/design/141-other-context-storage-plan.md section 4; R-20261129-6
+    # answer 3). It refuses nothing now. The class, +check!+ and /v1's 422
+    # handler stay for hosts that rescue it, and for the next attribute that
+    # is not stored.
     class UnsupportedAttributes < StandardError
       attr_reader :paths
 
-      def self.check!(canonical_hash)
-        context = canonical_hash['context']
-        return unless context.is_a?(Hash) && !context['other_context'].nil?
-
-        raise new(['/context/other_context'])
+      def self.check!(_canonical_hash)
+        nil
       end
 
       def initialize(paths)

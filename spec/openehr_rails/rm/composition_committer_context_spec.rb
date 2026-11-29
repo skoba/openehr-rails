@@ -9,7 +9,7 @@ require_relative '../storable_spec_model'
 # Issue #46, proposals 1 and 2 (anlage upstream candidate 16): a canonical
 # composition's context.start_time and context.setting are persisted and read back.
 # The CanonicalSerializer round trip came with #121. other_context (proposal 3)
-# is refused at commit (composition_committer_other_context_spec.rb); storing it is #141.
+# is stored since #141 (composition_committer_other_context_spec.rb).
 describe OpenehrRails::Rm::CompositionCommitter do
   let(:context) do
     {

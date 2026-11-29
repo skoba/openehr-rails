@@ -2,27 +2,40 @@
 
 require 'spec_helper'
 require 'openehr'
+require 'openehr/aql'
 require 'openehr_rails'
 require_relative '../storable_spec_model'
 require_relative '../../../app/controllers/openehr_rails/application_controller'
 require_relative '../../../app/controllers/openehr_rails/openehr_api/compositions_controller'
 
-# #46, the rest of proposal 3 (plan docs/design/46-other-context-plan.md
-# section 2, option A; R-20261129-3 item 1): the context's other_context is
-# not stored yet, so a commit carrying it is refused, naming the path,
-# instead of being answered 201 and silently dropped. Storing it is a later,
-# separate Issue (#141).
+# #141 stage 1 (plan docs/design/141-other-context-storage-plan.md sections
+# 2-5; R-20261129-6): the context's other_context is stored as a node subtree
+# (no migration) and read back through REST, to_rm and the data values'
+# paths. #46's refusal (PR #142) is lifted. AQL paths into it stay refused by
+# the openehr gem (stage 2, after an openehr release), so they raise rather
+# than answer empty.
 describe OpenehrRails::Rm::CompositionCommitter do
-  let(:ehr) { OpenehrRails::Rm::Ehr.find_or_create_by!(ehr_id: 'ehr-46') }
+  let(:ehr) { OpenehrRails::Rm::Ehr.find_or_create_by!(ehr_id: 'ehr-141') }
   let(:setting) do
     { '_type' => 'DV_CODED_TEXT', 'value' => 'other care',
       'defining_code' => { '_type' => 'CODE_PHRASE', 'terminology_id' => { 'value' => 'openehr' },
                            'code_string' => '238' } }
   end
   let(:other_context) do
-    { '_type' => 'ITEM_TREE', 'archetype_node_id' => 'at0001', 'name' => { 'value' => 'Tree' },
-      'items' => [{ '_type' => 'ELEMENT', 'archetype_node_id' => 'at0002', 'name' => { 'value' => 'Note' },
-                    'value' => { '_type' => 'DV_TEXT', 'value' => 'invented note' } }] }
+    { '_type' => 'ITEM_TREE', 'archetype_node_id' => 'at0001',
+      'name' => { '_type' => 'DV_TEXT', 'value' => 'Tree' },
+      'items' => [
+        { '_type' => 'ELEMENT', 'archetype_node_id' => 'at0002',
+          'name' => { '_type' => 'DV_TEXT', 'value' => 'Note' },
+          'value' => { '_type' => 'DV_TEXT', 'value' => 'invented note' } },
+        { '_type' => 'CLUSTER', 'archetype_node_id' => 'at0003',
+          'name' => { '_type' => 'DV_TEXT', 'value' => 'Group' },
+          'items' => [
+            { '_type' => 'ELEMENT', 'archetype_node_id' => 'at0004',
+              'name' => { '_type' => 'DV_TEXT', 'value' => 'Inner' },
+              'value' => { '_type' => 'DV_TEXT', 'value' => 'invented inner' } }
+          ] }
+      ] }
   end
 
   def canonical(other: nil)
@@ -37,54 +50,109 @@ describe OpenehrRails::Rm::CompositionCommitter do
     described_class.commit(hash, uid: uid, ehr: ehr)
   end
 
-  # enhancement: red before (201 path: committed, other_context dropped).
-  it 'refuses a commit whose context has other_context, naming the path' do
-    expect { commit(canonical(other: other_context)) }
-      .to raise_error(OpenehrRails::Rm::UnsupportedAttributes, %r{/context/other_context})
-    expect(OpenehrRails::Rm::Composition.count).to eq(0)
+  # enhancement: red before #141 (UnsupportedAttributes; 422 on /v1).
+  it 'accepts a commit whose context has other_context' do
+    expect { commit(canonical(other: other_context)) }.not_to raise_error
   end
 
-  # enhancement: the refusal says the value is not stored, so the sender knows what to drop.
-  it 'says the path is not stored yet, in the message and in paths' do
-    expect { commit(canonical(other: other_context)) }.to raise_error(OpenehrRails::Rm::UnsupportedAttributes) { |e|
-      expect(e.paths).to eq(['/context/other_context'])
-      expect(e.message).to eq('not stored yet: /context/other_context; commit without it')
-    }
+  # enhancement: red before #141 (refused; before #46, dropped).
+  it 'returns other_context in the canonical JSON as committed' do
+    returned = commit(canonical(other: other_context)).to_canonical_hash
+
+    expect(returned.dig('context', 'other_context')).to eq(other_context)
   end
 
-  # enhancement: an update (a new version of a stored composition) is refused the same way.
-  it 'refuses a new version carrying other_context, and keeps the head' do
+  # enhancement: red before #141.
+  it 'rebuilds other_context through to_rm' do
+    tree = commit(canonical(other: other_context)).to_rm.context.other_context
+
+    expect(tree).to be_a(OpenEHR::RM::DataStructures::ItemStructure::ItemTree)
+    expect(tree.archetype_node_id).to eq('at0001')
+    expect(tree.items.map { |item| item.name.value }).to eq(%w[Note Group])
+    expect(tree.items.first.value.value).to eq('invented note')
+    expect(tree.items.last.items.first.value.value).to eq('invented inner')
+  end
+
+  # enhancement: red before #141. The data values carry their RM paths.
+  it 'stores the data values under /context/other_context paths' do
+    commit(canonical(other: other_context))
+
+    expect(OpenehrRails::Rm::DataValue.at_path('/context/other_context[at0001]/items[at0002]/value').count).to eq(1)
+    expect(OpenehrRails::Rm::DataValue
+      .at_path('/context/other_context[at0001]/items[at0003]/items[at0004]/value').count).to eq(1)
+  end
+
+  # enhancement: red before #141. A new version carries its own other_context.
+  it 'returns the new other_context after an update' do
     uid = SecureRandom.uuid
-    commit(canonical, uid: uid)
+    commit(canonical(other: other_context), uid: uid)
+    changed = other_context.deep_dup
+    changed['items'][0]['value']['value'] = 'changed note'
+    head = commit(canonical(other: changed), uid: uid)
 
-    expect { commit(canonical(other: other_context), uid: uid) }.to raise_error(OpenehrRails::Rm::UnsupportedAttributes)
-    expect(OpenehrRails::Rm::Composition.where(uid: uid).count).to eq(1)
+    expect(head.to_canonical_hash.dig('context', 'other_context', 'items', 0, 'value', 'value')).to eq('changed note')
   end
 
-  # regression pin: a context without other_context commits as before.
-  it 'accepts a context without other_context' do
-    expect { commit(canonical) }.not_to raise_error
+  # regression pin: other_context's nodes stay out of content.
+  it 'keeps other_context out of the content nodes' do
+    composition = commit(canonical(other: other_context))
+
+    expect(composition.content_nodes.map(&:rm_attribute_name).uniq).to eq(['content'])
+    expect(composition.to_canonical_hash['content']).to eq(canonical['content'])
   end
 
-  # regression pin: a logical delete re-commits the stored head and is not checked (#121's rule).
-  it 'does not check a deleting commit' do
-    expect do
-      described_class.new(canonical(other: other_context), uid: SecureRandom.uuid, ehr: ehr).commit(deleting: true)
-    end.not_to raise_error
+  # regression pin: a context without other_context reads back without the key.
+  it 'returns no other_context key when none was committed' do
+    expect(commit(canonical).to_canonical_hash['context']).not_to have_key('other_context')
+  end
+
+  # regression pin: a logical delete re-commits the stored head, other_context included.
+  it 'keeps other_context through a logical delete' do
+    uid = SecureRandom.uuid
+    commit(canonical(other: other_context), uid: uid)
+    deleted = described_class.delete(uid: uid, ehr: ehr)
+
+    expect(deleted.to_canonical_hash.dig('context', 'other_context')).to eq(other_context)
   end
 
   # regression pin: a scaffold record (Storable) writes no other_context and saves as before.
   it 'leaves a scaffold record alone' do
     record = BmiCalculation.create!(height: 170.0, composed_at: Time.utc(2026, 3, 1))
 
-    expect(record.rm_graph).to be_present
     expect(record.rm_graph.to_canonical_hash['context']).not_to have_key('other_context')
   end
 
-  # enhancement: /v1 answers it with 422, as it does MissingRequiredAttributes.
-  it 'is answered with 422 by the /v1 COMPOSITION endpoint' do
-    handlers = OpenehrRails::OpenehrApi::CompositionsController.rescue_handlers.to_h
+  # stage-1 pin (R-20261129-6 answer 2): AQL into other_context raises; it does
+  # not answer empty. Stage 2 replaces this once openehr navigates it.
+  it 'raises UnsupportedFeature for an AQL path into other_context' do
+    commit(canonical(other: other_context))
 
-    expect(handlers['OpenehrRails::Rm::UnsupportedAttributes']).to eq(:render_invalid)
+    expect do
+      OpenehrRails::Aql::Executor.execute(
+        'SELECT c/context/other_context[at0001]/items[at0002]/value/value FROM EHR e CONTAINS COMPOSITION c'
+      )
+    end.to raise_error(OpenehrRails::Aql::UnsupportedFeature, /other_context/)
+  end
+
+  # R-20261129-6 answer 3: the class and its 422 handler stay; nothing is refused now.
+  describe OpenehrRails::Rm::UnsupportedAttributes do
+    # enhancement: red before #141 (raised for other_context).
+    it 'refuses nothing' do
+      expect { described_class.check!(canonical(other: other_context)) }.not_to raise_error
+    end
+
+    # regression pin: the exception keeps its shape for hosts that rescue it.
+    it 'keeps paths and its message' do
+      error = described_class.new(['/context/x'])
+
+      expect([error.paths, error.message]).to eq([['/context/x'], 'not stored yet: /context/x; commit without it'])
+    end
+
+    # regression pin: /v1 still answers it with 422.
+    it 'is still answered with 422 by the /v1 COMPOSITION endpoint' do
+      handlers = OpenehrRails::OpenehrApi::CompositionsController.rescue_handlers.to_h
+
+      expect(handlers['OpenehrRails::Rm::UnsupportedAttributes']).to eq(:render_invalid)
+    end
   end
 end

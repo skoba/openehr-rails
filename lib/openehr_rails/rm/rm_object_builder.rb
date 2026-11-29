@@ -115,8 +115,14 @@ module OpenehrRails
 
         OpenEHR::RM::Composition::EventContext.new(
           start_time: dv_date_time(recorded_time(@composition, :start_time, @composition.context_start_time)),
-          setting: dv_coded_text(*context_setting, 'openehr')
+          setting: dv_coded_text(*context_setting, 'openehr'),
+          other_context: other_context # #141
         )
+      end
+
+      def other_context
+        node = @composition.other_context_node
+        node && build_node(node)
       end
 
       def node_class(node)

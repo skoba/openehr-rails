@@ -64,13 +64,16 @@ module OpenehrRails
         return nil unless @composition.context_start_time
         return nil unless RecordedTimes.context_committed?(@composition) || event_category?
 
-        {
+        context = {
           '_type' => 'EVENT_CONTEXT',
           'start_time' => { '_type' => 'DV_DATE_TIME',
                             'value' => RecordedTimes.value(@composition, :start_time,
                                                            @composition.context_start_time) },
           'setting' => setting
         }
+        other = @composition.other_context_node
+        context['other_context'] = serialize_node(other) if other # #141
+        context
       end
 
       def setting
