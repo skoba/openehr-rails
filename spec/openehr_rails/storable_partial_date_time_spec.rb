@@ -135,6 +135,28 @@ describe OpenehrRails::Storable do
         expect(errors_for(model, value)).to be_empty, value
       end
     end
+
+    # bug (#137): red before (2000-01-01T09:30:00Z: the column's placeholder
+    # date went into the DV_TIME, and the fraction was dropped).
+    {
+      '09:30' => '09:30:00', '09:30:15+09:00' => '09:30:15+09:00', '09:30:15.5' => '09:30:15.5'
+    }.each do |entered, written|
+      it "writes #{entered} as the DV_TIME #{written}, without a date" do
+        record = model.new(onset => entered, composed_at: Time.utc(2026, 3, 1))
+
+        expect(dv_time_values(record.to_rm_composition)).to eq([written])
+      end
+    end
+  end
+
+  def dv_time_values(node)
+    case node
+    when Hash
+      own = node['_type'] == 'DV_TIME' ? [node['value']] : []
+      own + node.values.flat_map { |child| dv_time_values(child) }
+    when Array then node.flat_map { |child| dv_time_values(child) }
+    else []
+    end
   end
 
   # regression pin: a string column (a host's own choice, and these specs'

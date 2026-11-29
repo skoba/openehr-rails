@@ -140,6 +140,9 @@ status entry above for verification details.
   openehr-ruby#36. Not fixed now — the current form is a live reproduction case for #36; if
   #36 moves toward making STRICT the default, this comment's punctuation is the prerequisite
   fix on this repo's side.
+- **Accept the compact DV_TIME form (`103000`)?** ISO 8601 allows it; after #137 a commit of
+  `103000` is still refused, as before. Whether to accept it (and keep it as written) is an
+  Issue candidate (R-20261129-3).
 
 ## Fixture conventions
 
