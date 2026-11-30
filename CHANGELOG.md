@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-30
+
+> **Upgrade note.** No migration. **Requires openehr ~> 2.12** (was
+> `~> 2.10`). Things a host app can see:
+> (1) a `/openehr/v1` commit (POST or PUT) whose `context` has an
+> `other_context`, refused with 422 since 0.16.0 (#46), gets 201 again, and
+> the `other_context` is stored. REST (canonical JSON) returns it as
+> committed and `to_rm` rebuilds it as `context.other_context` (#141);
+> (2) AQL reaches paths into it: `SELECT` and `WHERE` on
+> `c/context/other_context[at0001]/...` answer from the committed values
+> instead of raising `OpenehrRails::Aql::UnsupportedFeature` (#141).
+> `OpenehrRails::Rm::UnsupportedAttributes` and its 422 handler stay, but
+> refuse nothing now. Compositions committed before this release, while
+> `other_context` was refused or dropped, have none to return.
+
+### Added
+- The context's `other_context` (an ITEM_TREE, with CLUSTERs and ELEMENTs)
+  is stored as a node subtree beside the content (no migration), returned by
+  REST as committed, rebuilt by `to_rm` as `context.other_context`, and its
+  data values carry their RM paths
+  (`/context/other_context[at0001]/items[at0002]/value`). A logical delete
+  keeps it. It does not appear among the content nodes (#141).
+- AQL `SELECT` and `WHERE` paths into the context's `other_context`
+  (`c/context/other_context[at0001]/items[at0002]/value/value`, CLUSTERs
+  included) answer from the committed values (#141).
+
+### Changed
+- A commit whose context carries `other_context` is accepted again.
+  `OpenehrRails::Rm::UnsupportedAttributes` keeps its class, `paths` and the
+  `/openehr/v1` 422 handler, but `check!` refuses nothing (#141).
+- openehr dependency: `~> 2.12`, whose EVENT_CONTEXT navigates
+  `other_context` (#141).
+
+### Known limitations
+- The compact DV_TIME form (`103000`) is refused, as before (`docs/backlog.md`).
+
 ## [0.16.0] - 2026-11-29
 
 > **Upgrade note.** No migration. **Requires openehr ~> 2.10** (was
