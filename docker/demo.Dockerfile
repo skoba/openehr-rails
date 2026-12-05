@@ -18,7 +18,7 @@
 #   docker build -f docker/demo.Dockerfile -t openehr-rails-demo .
 #   docker run -p 3000:3000 -v openehr-rails-demo-storage:/rails/demo/storage openehr-rails-demo
 
-ARG RUBY_VERSION=4.0.6
+ARG RUBY_VERSION=4.0.10
 
 FROM docker.io/library/ruby:${RUBY_VERSION}-slim AS build
 
