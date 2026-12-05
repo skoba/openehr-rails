@@ -4,7 +4,7 @@
 # see docker/demo.Dockerfile for that). Builds from the same Ruby base
 # image as CI/demo for consistency.
 
-ARG RUBY_VERSION=4.0.6
+ARG RUBY_VERSION=4.0.10
 FROM docker.io/library/ruby:${RUBY_VERSION}-slim
 
 RUN apt-get update -qq && \
