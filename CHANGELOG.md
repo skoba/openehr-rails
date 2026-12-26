@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-26
+
+> **Upgrade note.** **One migration, optional.** To record the id of the
+> person who committed a version, add `committer_id` and
+> `committer_namespace` to `openehr_rm_contributions`: copy
+> `add_committer_ref_to_openehr_rm_contributions.rb` from the install
+> generator's templates (`rails g openehr:install --skip` writes it and skips
+> the files you already have), then `rails db:migrate`. Without it, commits
+> keep working and record the committer's name only. No dependency change.
+> Things a host app can see: (1) a `composer` in a committed COMPOSITION,
+> dropped until now, is stored and comes back from `/openehr/v1` GET and
+> from `to_rm` (#151); (2) nothing else changes unless the host names a
+> committer: with none given, the committer stays
+> `OpenehrRails.default_composer_name`.
+
+### Added
+- A commit can say who committed it. `Rm::CompositionCommitter.commit` and
+  `.delete` take `committer:` (an `OpenehrRails::Rm::Party` with `name`, `id`
+  and `namespace`, or a name) and `description:`.
+  `OpenehrRails::Current.committer` supplies the committer to the commits of
+  a request that have no argument for it (a scaffolded record's save), and
+  `OpenehrRails.resolve_committer` supplies it to the `/openehr/v1`
+  COMPOSITION endpoints. The version's Contribution records the name in
+  `committer_name`, and the id and namespace in the new `committer_id` /
+  `committer_namespace` columns (#151).
+- A `composer` in a committed COMPOSITION is stored (`composer_name`, and
+  the party as committed in the row's `extra`; no migration) and returned by
+  REST and `to_rm`. A composition committed without one is unchanged: REST
+  writes no `composer`, and `to_rm` falls back to the configured default
+  (#151).
+- Install generator: the migration
+  `add_committer_ref_to_openehr_rm_contributions` (#151).
+- Ruby 4.1 is a supported series: CI covers 3.3, 3.4, 4.0 and 4.1, and the
+  gem is developed with CRuby 4.1.0. `required_ruby_version` stays
+  `>= 3.3.0`.
+
+### Known limitations
+- The `openehr-audit-details` request header is not read; the committer of a
+  `/openehr/v1` request comes from `OpenehrRails.resolve_committer` only.
+- Every re-commit is recorded as an `amendment`, as before.
+- The compact DV_TIME form (`103000`) is refused, as before (`docs/backlog.md`).
+
 ## [0.17.0] - 2026-11-30
 
 > **Upgrade note.** No migration. **Requires openehr ~> 2.12** (was
