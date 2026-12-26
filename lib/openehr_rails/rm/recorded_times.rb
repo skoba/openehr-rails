@@ -13,19 +13,23 @@ module OpenehrRails
     module RecordedTimes
       KEYS = { start_time: 'start_time_value', origin: 'origin_value', time: 'time_value' }.freeze
       CONTEXT_KEY = 'context'
+      # COMPOSITION.composer as committed (#151): not a time, but kept in the
+      # same `extra` column for the same reason (no migration).
+      COMPOSER_KEY = 'composer'
 
       module_function
 
       # Column attributes for a row of +model+: {extra: {...}} holding the
       # given strings (and whether a context was committed), or {} when the
       # table has no `extra` column or nothing is to be kept.
-      def extra_columns(model, committed_context: false, **values)
+      def extra_columns(model, committed_context: false, composer: nil, **values)
         return {} unless extra_column?(model)
 
         extra = values.each_with_object({}) do |(name, value), kept|
           kept[KEYS.fetch(name)] = value if value.is_a?(String) && value.present?
         end
         extra[CONTEXT_KEY] = true if committed_context
+        extra[COMPOSER_KEY] = composer if composer
         extra.empty? ? {} : { extra: extra }
       end
 
@@ -42,6 +46,13 @@ module OpenehrRails
       def context_committed?(composition)
         extra = composition.has_attribute?(:extra) ? composition.extra : nil
         extra.is_a?(Hash) && extra[CONTEXT_KEY] == true
+      end
+
+      # The committed COMPOSITION.composer hash (#151), or nil.
+      def composer(composition)
+        extra = composition.has_attribute?(:extra) ? composition.extra : nil
+        party = extra.is_a?(Hash) ? extra[COMPOSER_KEY] : nil
+        party.is_a?(Hash) ? party : nil
       end
 
       # The value to write back: the recorded string, else the instant.

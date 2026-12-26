@@ -89,7 +89,7 @@ module OpenehrRails
             'ISO_3166-1'
           ),
           category: dv_coded_text(*composition_category, 'openehr'),
-          composer: party_identified(@composition.composer_name || OpenehrRails.default_composer_name),
+          composer: build_composer,
           content: @composition.content_nodes.map { |node| build_node(node) },
           context: build_event_context,
           archetype_details: build_archetype_details
@@ -374,6 +374,32 @@ module OpenehrRails
 
       def party_self
         OpenEHR::RM::Common::Generic::PartySelf.new(external_ref: nil)
+      end
+
+      # COMPOSITION.composer (#151): the stored name, with the external
+      # reference the composer was committed with; the configured default when
+      # the composition was committed without one.
+      def build_composer
+        name = @composition.composer_name.presence
+        ref = party_ref(RecordedTimes.composer(@composition)&.dig('external_ref'))
+        return party_identified(OpenehrRails.default_composer_name) unless name || ref
+
+        OpenEHR::RM::Common::Generic::PartyIdentified.new(name: name, external_ref: ref)
+      end
+
+      def party_ref(hash)
+        value = hash.is_a?(Hash) && hash.dig('id', 'value').presence
+        return nil unless value && hash['namespace'].present?
+
+        identification = OpenEHR::RM::Support::Identification
+        id = if hash.dig('id', '_type') == 'HIER_OBJECT_ID'
+               identification::HierObjectID.new(value: value)
+             else
+               identification::GenericID.new(value: value, scheme: hash.dig('id', 'scheme').presence || 'local')
+             end
+        identification::PartyRef.new(namespace: hash['namespace'], type: hash['type'].presence || 'PARTY', id: id)
+      rescue ArgumentError
+        nil # a reference the RM classes refuse is left out; the name still comes back
       end
 
       def party_identified(name)

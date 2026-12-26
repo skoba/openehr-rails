@@ -35,6 +35,12 @@ describe Openehr::Generators::InstallGenerator do
       .to contain('create_table :openehr_rm_versions')
   end
 
+  # enhancement (#151): the committer's id and namespace columns.
+  it 'creates the migration that adds the committer id columns' do
+    expect(migration_file('db/migrate/add_committer_ref_to_openehr_rm_contributions.rb'))
+      .to contain('add_column :openehr_rm_contributions, :committer_id, :string')
+  end
+
   it 'creates the initializer' do
     expect(file('config/initializers/openehr.rb'))
       .to contain("require 'openehr_rails'")

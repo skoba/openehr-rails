@@ -9,24 +9,27 @@ module OpenehrRails
     # owner: the scaffolded record) and the openEHR REST API's COMPOSITION
     # endpoint (owner: nil, graph-only).
     class CompositionCommitter
-      def self.commit(canonical_hash, uid:, ehr: nil, owner: nil, context_start_time: nil)
-        new(canonical_hash, uid: uid, ehr: ehr, owner: owner, context_start_time: context_start_time).commit
+      # +audit+ goes on the version's Contribution (#151): +committer:+ (an
+      # OpenehrRails::Rm::Party or a name) and +description:+.
+      def self.commit(canonical_hash, uid:, ehr: nil, owner: nil, context_start_time: nil, **audit)
+        new(canonical_hash, uid: uid, ehr: ehr, owner: owner, context_start_time: context_start_time, **audit).commit
       end
 
       # Logical delete (#81): appends a version of the current head whose
       # lifecycle_state is 523 (deleted), recorded by a 'deleted' Contribution.
       # The head stays latest_version; Composition.not_deleted leaves it out.
-      def self.delete(uid:, ehr: nil)
+      def self.delete(uid:, ehr: nil, **audit)
         head = Composition.latest.find_by!(uid: uid)
         hash = head.to_canonical_hash
         # The hash carries the context (and its recorded start_time) when the
         # head has one (#121); the keyword is only for a head serialized without.
         start = hash['context'] ? nil : head.context_start_time
-        new(hash, uid: uid, ehr: ehr || head.ehr, owner: head.owner,
-                  context_start_time: start).commit(deleting: true)
+        new(hash, uid: uid, ehr: ehr || head.ehr, owner: head.owner, context_start_time: start,
+                  **audit).commit(deleting: true)
       end
 
-      def initialize(canonical_hash, uid:, ehr: nil, owner: nil, context_start_time: nil)
+      def initialize(canonical_hash, uid:, ehr: nil, owner: nil, context_start_time: nil, **audit)
+        @audit = audit.assert_valid_keys(:committer, :description)
         @canonical_hash = canonical_hash
         @uid = uid
         @ehr = ehr
@@ -89,7 +92,7 @@ module OpenehrRails
                       end
         previous&.update_columns(latest_version: false)
 
-        contribution = Contribution.record!(change_type, ehr: composition.ehr)
+        contribution = Contribution.record!(change_type, ehr: composition.ehr, **@audit)
         Version.create!(
           versioned_object_uid: composition.uid,
           composition: composition,

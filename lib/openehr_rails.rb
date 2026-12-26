@@ -23,6 +23,7 @@ require 'openehr_rails/dv_time_value'
 require 'openehr_rails/storable'
 # openehr_rails/rm/graph_builder depends on OpenehrRails::Storable::MULTIPLE_ATTRIBUTES
 # at load time, so this must come after the storable require above.
+require 'openehr_rails/current'
 require 'openehr_rails/rm'
 require 'openehr_rails/aql/errors'
 require 'openehr_rails/aql/dataset_adapter'
@@ -112,6 +113,13 @@ module OpenehrRails
   # of rendering would be masked as a misleading error response --
   # render/redirect only.
   mattr_accessor :authenticate_with, default: nil
+
+  # Who commits through the openEHR REST API (#151): a block run in the /v1
+  # controller (instance_exec, as authenticate_with is) that returns the
+  # committer of the request -- an OpenehrRails::Rm::Party, a name, or nil.
+  # Unset, a /v1 commit falls back to OpenehrRails::Current.committer and
+  # then to default_composer_name.
+  mattr_accessor :resolve_committer, default: nil
 
   # Explicit escape hatch for intentionally-open deployments (e.g. behind
   # a reverse proxy that already authenticates, or network-isolated

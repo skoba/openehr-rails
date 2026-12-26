@@ -156,6 +156,30 @@ OpenehrRails.allow_unauthenticated_access = true
 注意: JSON の API のコントローラ(`/v1`、`/fhir`)は CSRF の保護を外しています。
 そのため、これらには、セッションの cookie よりもトークンによる認証を使ってください。
 
+#### だれが commit したかを記録する
+
+engine は利用者のログインを行いませんが、host が伝えた commit した人を記録します。
+リクエストごとに、氏名と、必要ならアプリケーションがその人に付けている ID を伝えます。
+
+```ruby
+# host の controller で。そのリクエストのすべての commit に使われます
+# （scaffold したレコードの save も含みます）。Rails がリクエストと job のあとに消します。
+before_action do
+  OpenehrRails::Current.committer =
+    OpenehrRails::Rm::Party.new(name: current_user.name, id: current_user.uid, namespace: 'my-staff')
+end
+
+# openEHR REST API（/v1）用。ブロックは engine の controller で動きます。
+OpenehrRails.resolve_committer = -> { OpenehrRails::Rm::Party.new(name: current_api_client.name) }
+
+# commit ごとに明示することもできます。
+OpenehrRails::Rm::CompositionCommitter.commit(hash, uid: uid, ehr: ehr, committer: party)
+```
+
+氏名は版の `committer_name` に、ID と名前空間は `committer_id`・`committer_namespace` に入ります。
+何も伝えなければ、`OpenehrRails.default_composer_name` になります。
+commit した COMPOSITION の `composer` は保存され、commit したとおりに返ります。
+
 ### HL7 FHIR R5 の facade
 
 エンジンは、`<mount>/fhir`(既定は `/openehr/fhir`)に FHIR R5 の API も出します。

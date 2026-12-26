@@ -32,6 +32,8 @@ module Openehr
                            'db/migrate/create_openehr_rm_storage.rb'
         migration_template 'migrations/create_openehr_rm_versioning.rb',
                            'db/migrate/create_openehr_rm_versioning.rb'
+        migration_template 'migrations/add_committer_ref_to_openehr_rm_contributions.rb',
+                           'db/migrate/add_committer_ref_to_openehr_rm_contributions.rb'
       end
 
       def create_initializer
