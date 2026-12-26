@@ -40,7 +40,7 @@ screens, the admin UI and the HL7 FHIR R5 facade.
 
 ## 2. Prerequisites
 
-- Ruby 3.3 or later (checked with 4.0.10)
+- Ruby 3.3 or later (checked with 4.1.0)
 - Bundler and Rails 8 (`gem install rails`; checked with 8.1.4.1)
 - SQLite3
 - A checkout of `openehr-rails` (this repository)

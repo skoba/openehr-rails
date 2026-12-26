@@ -20,8 +20,8 @@ AQL (openEHR's query language) works identically from a Ruby model API
 ## Requirements
 
 * Current version supports Rails 7.0+ and Rails 8.x
-* Supports Ruby 3.3, 3.4 and 4.0, at or above the 2026-11-18 security releases (3.3.14, 3.4.13, 4.0.10). Ruby 3.2 and earlier are not supported.
-* Developed with CRuby 4.0.10 on Linux; CI covers 3.3, 3.4 and 4.0
+* Supports Ruby 3.3, 3.4, 4.0 and 4.1. For 3.3, 3.4 and 4.0, use the 2026-11-18 security releases (3.3.14, 3.4.13, 4.0.10) or later. Ruby 3.2 and earlier are not supported.
+* Developed with CRuby 4.1.0 on Linux; CI covers 3.3, 3.4, 4.0 and 4.1
 * Previous versions supported older Ruby/Rails versions (see git history)
 
 ## Usage

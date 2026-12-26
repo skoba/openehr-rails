@@ -15,7 +15,7 @@ assignees: ''
 - `openehr-rails` version: <!-- e.g. 0.4.1 -->
 - `openehr` version: <!-- e.g. 2.5.0 -->
 - Rails version: <!-- e.g. 8.1 -->
-- Ruby version: <!-- e.g. 3.3, 3.4, 4.0 -->
+- Ruby version: <!-- e.g. 3.3, 3.4, 4.0, 4.1 -->
 - If the report involves an OPT/ADL file: the generating tool and its
   version (e.g. Better Archetype Designer / Ocean Template Designer 2.6 /
   ADL Workbench / LinkEHR / HMC).
