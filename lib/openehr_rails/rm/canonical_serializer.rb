@@ -29,6 +29,8 @@ module OpenehrRails
         hash['uid'] = { '_type' => 'HIER_OBJECT_ID', 'value' => @composition.uid } if @composition.uid
         hash['category'] = coded_text(@composition.category_code, @composition.category_value) if
           @composition.category_code
+        composer = serialize_composer
+        hash['composer'] = composer if composer
         context = serialize_context
         hash['context'] = context if context
         hash
@@ -54,6 +56,14 @@ module OpenehrRails
       end
 
       private
+
+      # COMPOSITION.composer (#151): as committed when the row kept it; a name
+      # only for a row that has just the column; nothing when none was given.
+      def serialize_composer
+        RecordedTimes.composer(@composition) ||
+          (@composition.composer_name.presence &&
+            { '_type' => 'PARTY_IDENTIFIED', 'name' => @composition.composer_name })
+      end
 
       # EVENT_CONTEXT (#121, R-20261128-6 answer 4): written when a context
       # was committed, as committed; for a record whose context came only from

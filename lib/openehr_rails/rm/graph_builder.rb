@@ -35,8 +35,22 @@ module OpenehrRails
           # COMPOSITION.category, as committed (#124); absent stays nil.
           category_code: @hash.dig('category', 'defining_code', 'code_string'),
           category_value: @hash.dig('category', 'value'),
+          # COMPOSITION.composer, as committed (#151); absent stays nil.
+          composer_name: composer_name,
           **context_attributes
-        }.compact
+        }.compact.merge(extra_attributes)
+      end
+
+      # COMPOSITION.composer (#151): the name goes into composer_name, and the
+      # party as committed (its external_ref and identifiers included) into the
+      # row's `extra`, so that it can be written back as it came.
+      def composer
+        party = @hash['composer']
+        party if party.is_a?(Hash) && party['_type'] != 'PARTY_SELF'
+      end
+
+      def composer_name
+        composer && composer['name'].presence
       end
 
       # EVENT_CONTEXT's start_time and setting, stored on the composition row.
@@ -49,10 +63,15 @@ module OpenehrRails
         {
           context_start_time: parse_time(start_time),
           setting_code: context.dig('setting', 'defining_code', 'code_string'),
-          setting_value: context.dig('setting', 'value'),
-          **RecordedTimes.extra_columns(Composition, committed_context: @hash['context'].is_a?(Hash),
-                                                     start_time: start_time)
+          setting_value: context.dig('setting', 'value')
         }
+      end
+
+      # What the row's `extra` JSON keeps: the committed start_time string and
+      # that a context was committed at all (#121), and the composer (#151).
+      def extra_attributes
+        RecordedTimes.extra_columns(Composition, committed_context: @hash['context'].is_a?(Hash), composer: composer,
+                                                 start_time: @hash.dig('context', 'start_time', 'value'))
       end
 
       def build!(composition)
