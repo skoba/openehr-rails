@@ -33,7 +33,7 @@ module OpenehrRails
         uid = canonical.dig('uid', 'value').presence || SecureRandom.uuid
         canonical['uid'] = { '_type' => 'HIER_OBJECT_ID', 'value' => uid }
 
-        composition = OpenehrRails::Rm::CompositionCommitter.commit(canonical, uid: uid, ehr: ehr)
+        composition = OpenehrRails::Rm::CompositionCommitter.commit(canonical, uid: uid, ehr: ehr, committer: committer)
         render_composition(composition, status: :created)
       end
 
@@ -52,7 +52,8 @@ module OpenehrRails
 
         canonical = parsed_body
         canonical['uid'] = { '_type' => 'HIER_OBJECT_ID', 'value' => head_composition.uid }
-        composition = OpenehrRails::Rm::CompositionCommitter.commit(canonical, uid: head_composition.uid, ehr: ehr)
+        composition = OpenehrRails::Rm::CompositionCommitter.commit(canonical, uid: head_composition.uid, ehr: ehr,
+                                                                               committer: committer)
         render_composition(composition)
       end
 
@@ -62,11 +63,18 @@ module OpenehrRails
         head_composition = find_composition!
         check_if_match!(head_composition) if request.headers['If-Match'].present?
 
-        OpenehrRails::Rm::CompositionCommitter.delete(uid: head_composition.uid, ehr: ehr)
+        OpenehrRails::Rm::CompositionCommitter.delete(uid: head_composition.uid, ehr: ehr, committer: committer)
         head :no_content
       end
 
       private
+
+      # The committer of this request (#151): what the host's
+      # OpenehrRails.resolve_committer block returns, run in this controller.
+      def committer
+        hook = OpenehrRails.resolve_committer
+        hook && instance_exec(&hook)
+      end
 
       def find_ehr!
         OpenehrRails::Rm::Ehr.find_by!(ehr_id: params[:ehr_id])

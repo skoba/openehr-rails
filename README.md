@@ -158,6 +158,32 @@ OpenehrRails.allow_unauthenticated_access = true
 Note: the JSON API controllers (`/v1`, `/fhir`) skip CSRF protection, so
 prefer token authentication over session cookies for those.
 
+#### Recording who committed
+
+The engine does not sign anyone in, but it records whom the host says is
+committing. Tell it per request, with a name and, optionally, the id your
+application knows the person by:
+
+```ruby
+# In a host controller: used by every commit of the request, a scaffolded
+# record's save included. Rails resets it after each request and job.
+before_action do
+  OpenehrRails::Current.committer =
+    OpenehrRails::Rm::Party.new(name: current_user.name, id: current_user.uid, namespace: 'my-staff')
+end
+
+# For the openEHR REST API (/v1); the block runs in the engine's controller.
+OpenehrRails.resolve_committer = -> { OpenehrRails::Rm::Party.new(name: current_api_client.name) }
+
+# Or explicitly, per commit:
+OpenehrRails::Rm::CompositionCommitter.commit(hash, uid: uid, ehr: ehr, committer: party)
+```
+
+The name goes into the version's `committer_name`, the id and namespace into
+`committer_id` / `committer_namespace`. With nothing given, the committer is
+`OpenehrRails.default_composer_name`. A `composer` in a committed COMPOSITION
+is stored and returned as committed.
+
 ### HL7 FHIR R5 facade
 
 The engine also serves a FHIR R5 API under `<mount>/fhir`

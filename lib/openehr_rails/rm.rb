@@ -5,6 +5,7 @@
 # opaque JSON document. Required lazily — only when ActiveRecord is loaded
 # (host apps via the engine, gem specs via spec/support/active_record.rb).
 require 'openehr_rails/rm/type_map'
+require 'openehr_rails/rm/party'
 require 'openehr_rails/rm/ehr'
 require 'openehr_rails/rm/ehr_serializer'
 require 'openehr_rails/rm/ehr_subject_lookup'

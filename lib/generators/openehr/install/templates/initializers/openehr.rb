@@ -18,7 +18,10 @@ require 'openehr_rails'
 # OpenehrRails.default_language = 'en'
 # OpenehrRails.default_territory = 'US'
 # OpenehrRails.default_category = %w[433 event]  # [code, value]
-# OpenehrRails.default_composer_name = 'unknown'
+# OpenehrRails.default_composer_name = 'unknown'  # used when no committer or composer is given
+#
+# Who commits through the openEHR REST API (/v1); see the README, "Recording who committed".
+# OpenehrRails.resolve_committer = -> { OpenehrRails::Rm::Party.new(name: current_user.name, id: current_user.uid) }
 # OpenehrRails.default_encoding = 'UTF-8'
 
 # Authentication (REQUIRED before deploying outside development/test):

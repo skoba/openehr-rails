@@ -119,6 +119,8 @@ ActiveRecord::Schema.define do
     t.string :uid, null: false
     t.string :system_id
     t.string :committer_name
+    t.string :committer_id
+    t.string :committer_namespace
     t.datetime :time_committed, null: false
     t.string :change_type_code, null: false
     t.string :change_type_value, null: false

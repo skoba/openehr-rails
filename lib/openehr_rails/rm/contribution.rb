@@ -24,17 +24,32 @@ module OpenehrRails
       validates :change_type_code, presence: true
       validates :change_type_value, inclusion: { in: CHANGE_TYPES.keys }
 
-      def self.record!(change_type, ehr: nil, description: nil)
+      # +committer+: an OpenehrRails::Rm::Party or a name (#151); nil falls
+      # back to OpenehrRails::Current.committer, then to the configured
+      # default name (the behaviour before #151).
+      def self.record!(change_type, ehr: nil, description: nil, committer: nil)
         create!(
           uid: SecureRandom.uuid,
           ehr: ehr,
           system_id: OpenehrRails.system_id,
-          committer_name: OpenehrRails.default_composer_name,
           time_committed: Time.current,
           change_type_value: change_type,
           change_type_code: CHANGE_TYPES.fetch(change_type),
-          description: description
+          description: description,
+          **committer_attributes(committer)
         )
+      end
+
+      # The committer's columns. The id and its namespace are written only
+      # where the table has the columns (added by a migration with #151), so a
+      # host that has not migrated yet keeps committing, with the name only.
+      def self.committer_attributes(committer)
+        party = Party.wrap(committer || OpenehrRails::Current.committer)
+        return { committer_name: OpenehrRails.default_composer_name } unless party
+
+        attributes = { committer_name: party.name }
+        attributes.merge!(committer_id: party.id, committer_namespace: party.namespace) if party.id && (%w[committer_id committer_namespace] - column_names).empty?
+        attributes
       end
     end
   end
