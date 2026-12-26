@@ -40,7 +40,7 @@ CRUD 画面・管理 UI・FHIR R5 facade が動く様子を確認できます。
 
 ## 2. 前提環境
 
-- Ruby 3.3 以上（動作確認: 4.0.10）
+- Ruby 3.3 以上（動作確認: 4.1.0）
 - Bundler / Rails 8 系（`gem install rails`。動作確認: 8.1.4.1）
 - SQLite3
 - `openehr-rails` のソース一式（このリポジトリ）
