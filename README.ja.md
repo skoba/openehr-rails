@@ -180,6 +180,33 @@ OpenehrRails::Rm::CompositionCommitter.commit(hash, uid: uid, ehr: ehr, committe
 何も伝えなければ、`OpenehrRails.default_composer_name` になります。
 commit した COMPOSITION の `composer` は保存され、commit したとおりに返ります。
 
+#### 代行入力: 下書きと確定
+
+書く人と責任を持つ人が別のとき（クラークやソフトウェアが書き、責任を持つ医師が確定する）は、
+下書きを未確定の版として commit し、あとで確定します。
+
+```ruby
+# 代行する人。責任を持つ医師は、host が COMPOSITION の composer に入れます。
+# committer は、実際に入力した人です。
+OpenehrRails::Rm::CompositionCommitter.commit(
+  hash, uid: uid, ehr: ehr, committer: clerk, lifecycle_state: :incomplete,
+  attestation: { attester: doctor, reason: 'confirmation requested', pending: true }
+)
+
+# 医師。本人が commit し、本人が確定した、確定済みの版を足します。
+# 下書きを直して確定するときは、composition: に直した COMPOSITION を渡します。
+OpenehrRails::Rm::CompositionCommitter.confirm(uid: uid, attester: doctor, reason: 'confirmed')
+```
+
+下書きは、`lifecycle_state` が incomplete（`553`）の版です。**AQL、FHIR の facade、engine の EHR の画面は、
+最新の版が下書きのあいだ、その記録を出しません**（`Rm::Composition.latest.not_deleted.complete`）。
+`GET /v1/ehr/:ehr_id/composition/:uid` は、保存されたとおりに返します。
+下書きを見せる host は、`OpenehrRails::Aql::Executor` に自分の `composition_scope:` を渡します。
+確定の記録は `OpenehrRails::Rm::Attestation` の行です（`version.attestations`）。
+`add_openehr_rm_attestations` の migration が要り、表が無いのに渡すとエラーになります。
+確定しても、下書きは書き換えません。保留の記録と一緒に、前の版として残ります。
+だれが確定できるかは engine は決めません。電子署名もしません（`proof` は書きません）。
+
 ### HL7 FHIR R5 の facade
 
 エンジンは、`<mount>/fhir`(既定は `/openehr/fhir`)に FHIR R5 の API も出します。

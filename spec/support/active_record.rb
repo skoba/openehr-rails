@@ -139,6 +139,19 @@ ActiveRecord::Schema.define do
   end
   add_index :openehr_rm_versions, %i[versioned_object_uid version_tree_id], unique: true
 
+  create_table :openehr_rm_attestations, force: true do |t|
+    t.references :version, null: false
+    t.string :attester_name
+    t.string :attester_id
+    t.string :attester_namespace
+    t.datetime :time_committed, null: false
+    t.string :reason
+    t.boolean :is_pending, null: false, default: false
+    t.text :proof
+    t.json :items
+    t.timestamps
+  end
+
   # Table backing the Storable/AqlQueryable specs; mirrors what
   # `rails g openehr:scaffold bmi_calculation.opt` generates.
   create_table :bmi_calculations, force: true do |t|

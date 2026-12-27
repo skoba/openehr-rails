@@ -1,7 +1,7 @@
 # Plan: entry by proxy (incomplete versions and attestation)
 
 - Issue: [#155](https://github.com/skoba/openehr-rails/issues/155)
-- Status: **explore + plan, awaiting approval** (2026-12-27). No code written.
+- Status: **approved 2026-12-27; implemented** (slices 1 to 5). Open points 1 to 3 taken as proposed.
 - Related: #151 (composer and committer per commit, shipped in 0.18.0), #81 (logical delete).
 - Measured on `master` 2ff6aaf (v0.18.0).
 
@@ -36,7 +36,11 @@ be confirmed before the slice that depends on each:
   incomplete, `523` deleted).
 - whether a completed attestation may be added to an existing version without
   a new version (`VERSIONED_OBJECT.commit_attestation`), and the change type
-  recorded for it.
+  recorded for it. Checked afterwards in the openehr gem 2.12.0, not in the
+  specification text: `lib/openehr/rm/common/change_control.rb:313-318` adds
+  the attestation to the existing version. That does not change 4.1: moving
+  from incomplete to complete still takes a new version, and `confirm` records
+  it with the change type `amendment`, as any later commit of an object.
 - how ITS-REST carries the lifecycle state and an attestation on a commit.
 
 ## 3. Current behaviour (measured)

@@ -9,8 +9,16 @@ module OpenehrRails
     # owner: the scaffolded record) and the openEHR REST API's COMPOSITION
     # endpoint (owner: nil, graph-only).
     class CompositionCommitter
+      # Raised by confirm when the head is not an incomplete version.
+      class NotIncomplete < StandardError; end
+
+      AUDIT_KEYS = %i[committer description lifecycle_state attestation].freeze
+
       # +audit+ goes on the version's Contribution (#151): +committer:+ (an
-      # OpenehrRails::Rm::Party or a name) and +description:+.
+      # OpenehrRails::Rm::Party or a name) and +description:+. And on the
+      # version itself (#155): +lifecycle_state:+ (:complete, the default, or
+      # :incomplete for a draft waiting to be confirmed) and +attestation:+
+      # ({ attester:, reason:, pending: }), stored as an ATTESTATION.
       def self.commit(canonical_hash, uid:, ehr: nil, owner: nil, context_start_time: nil, **audit)
         new(canonical_hash, uid: uid, ehr: ehr, owner: owner, context_start_time: context_start_time, **audit).commit
       end
@@ -25,11 +33,32 @@ module OpenehrRails
         # head has one (#121); the keyword is only for a head serialized without.
         start = hash['context'] ? nil : head.context_start_time
         new(hash, uid: uid, ehr: ehr || head.ehr, owner: head.owner, context_start_time: start,
-                  **audit).commit(deleting: true)
+                  **audit.assert_valid_keys(:committer, :description)).commit(deleting: true)
+      end
+
+      # Confirms a draft (#155): appends a complete version of the incomplete
+      # head, committed by +attester+ and carrying a completed ATTESTATION by
+      # the same party. The content is the head as stored, or +composition+ (a
+      # canonical hash) when the confirming party corrected it. The incomplete
+      # version and its attestations stay as they were. Who may confirm is the
+      # host's rule: the attester is not compared with the composer.
+      def self.confirm(uid:, attester:, reason: nil, composition: nil, ehr: nil)
+        raise ArgumentError, 'confirm needs an attester' unless attester
+
+        head = Composition.latest.find_by!(uid: uid)
+        raise NotIncomplete, "the head version of #{uid} is not incomplete" unless head.version&.incomplete?
+
+        hash = composition || head.to_canonical_hash
+        start = hash['context'] ? nil : head.context_start_time
+        commit(hash, uid: uid, ehr: ehr || head.ehr, owner: head.owner, context_start_time: start,
+                     committer: attester, attestation: { attester: attester, reason: reason, pending: false })
       end
 
       def initialize(canonical_hash, uid:, ehr: nil, owner: nil, context_start_time: nil, **audit)
-        @audit = audit.assert_valid_keys(:committer, :description)
+        audit.assert_valid_keys(*AUDIT_KEYS)
+        @audit = audit.slice(:committer, :description)
+        @lifecycle_state_code = Version.commit_state_code(audit[:lifecycle_state])
+        @attestation = audit[:attestation] && Attestation.attributes_for(audit[:attestation])
         @canonical_hash = canonical_hash
         @uid = uid
         @ehr = ehr
@@ -93,13 +122,17 @@ module OpenehrRails
         previous&.update_columns(latest_version: false)
 
         contribution = Contribution.record!(change_type, ehr: composition.ehr, **@audit)
-        Version.create!(
+        version = Version.create!(
           versioned_object_uid: composition.uid,
           composition: composition,
           contribution: contribution,
           version_tree_id: next_version_tree_id(composition.uid),
-          lifecycle_state_code: deleting ? Version::LIFECYCLE_DELETED : Version::LIFECYCLE_COMPLETE
+          lifecycle_state_code: deleting ? Version::LIFECYCLE_DELETED : @lifecycle_state_code
         )
+        return version unless @attestation && !deleting
+
+        version.attestations.create!(time_committed: contribution.time_committed, **@attestation)
+        version
       end
 
       def next_version_tree_id(uid)

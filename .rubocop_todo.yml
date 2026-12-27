@@ -315,6 +315,7 @@ Rails/ActionOrder:
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Rails/ApplicationRecord:
   Exclude:
+    - 'lib/openehr_rails/rm/attestation.rb'
     - 'lib/openehr_rails/rm/composition.rb'
     - 'lib/openehr_rails/rm/contribution.rb'
     - 'lib/openehr_rails/rm/data_value.rb'

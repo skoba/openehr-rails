@@ -41,6 +41,12 @@ describe Openehr::Generators::InstallGenerator do
       .to contain('add_column :openehr_rm_contributions, :committer_id, :string')
   end
 
+  # enhancement (#155): the attestation table.
+  it 'creates the migration that adds the attestation table' do
+    expect(migration_file('db/migrate/add_openehr_rm_attestations.rb'))
+      .to contain('create_table :openehr_rm_attestations')
+  end
+
   it 'creates the initializer' do
     expect(file('config/initializers/openehr.rb'))
       .to contain("require 'openehr_rails'")

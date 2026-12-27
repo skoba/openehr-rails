@@ -86,6 +86,19 @@ describe OpenehrRails::Fhir::ResourceQuery do
       expect(search(code: height_code).map { |o| o.dig(:valueQuantity, :value) }).to eq([171.0])
     end
 
+    # enhancement (#155): red before the default scope left drafts out.
+    it 'leaves out a record whose head is a draft, until it is confirmed' do
+      canonical = BmiCalculation.new(height: 170.0, composed_at: Time.utc(2026, 11, 20, 9, 30)).to_rm_composition
+      ehr = OpenehrRails::Rm::Ehr.find_or_create_by!(ehr_id: 'ehr-1')
+      OpenehrRails::Rm::CompositionCommitter.commit(canonical, uid: uuid, ehr: ehr, lifecycle_state: :incomplete)
+
+      expect(search(code: height_code)).to eq([])
+
+      OpenehrRails::Rm::CompositionCommitter.confirm(uid: uuid, attester: 'Doctor')
+
+      expect(search(code: height_code).pluck(:id)).to eq(["c#{hex}-0"])
+    end
+
     it 'does not serve a record whose uid is not a UUID (no valid FHIR id for it)' do # enhancement
       commit_runtime(uid: 'client-chosen-uid')
 
