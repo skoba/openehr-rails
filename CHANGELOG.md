@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-27
+
+> **Upgrade note.** **One migration, needed only to store attestations.**
+> Copy `add_openehr_rm_attestations.rb` from the install generator's
+> templates (`rails g openehr:install --skip` writes it and skips the files
+> you already have), then `rails db:migrate`. Without the table, commits
+> that give no attestation keep working; a commit or a `confirm` that gives
+> one raises `OpenehrRails::Rm::Attestation::TableMissing`. No dependency
+> change. Things a host app can see: AQL, the FHIR facade and the engine's
+> EHR screens leave a record out while its head version is incomplete
+> (#155). No version written by an earlier release is incomplete, so
+> existing data reads as before; this applies once a host starts committing
+> drafts.
+
+### Added
+- Entry by proxy: a commit can be a draft, and a draft can be confirmed.
+  `Rm::CompositionCommitter.commit` takes `lifecycle_state:` (`:complete`,
+  the default, or `:incomplete`) and `attestation:` (`{ attester:, reason:,
+  pending: }`, stored as an `OpenehrRails::Rm::Attestation` of the version).
+  `Rm::CompositionCommitter.confirm(uid:, attester:, reason:, composition:)`
+  appends a complete version of an incomplete head, committed and attested
+  by the confirming party; the draft and its pending attestation stay as the
+  earlier version (#155).
+- `Rm::Version#complete?`, `#incomplete?`, `#deleted?` and `attestations`;
+  the scope `Rm::Composition.complete` (#155).
+- Install generator: the migration `add_openehr_rm_attestations` (#155).
+
+### Changed
+- AQL, the FHIR facade and the engine's EHR screens read
+  `latest.not_deleted.complete`: a record whose head version is incomplete
+  is left out until it is confirmed. `GET /openehr/v1/.../composition/:uid`
+  returns an incomplete head as stored (#155).
+
+### Known limitations
+- `/openehr/v1` does not read a lifecycle state or an attestation from a
+  request; a `PUT` on a draft stores a complete version with no attestation.
+- Attestations are not signed (`proof` is not written) and always cover the
+  whole composition (`items` is not written).
+- `confirm` records the new version as an `amendment`.
+
 ## [0.18.0] - 2026-12-26
 
 > **Upgrade note.** **One migration, optional.** To record the id of the
