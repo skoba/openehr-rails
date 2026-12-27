@@ -42,6 +42,14 @@ module OpenehrRails
         where.not(id: Version.where(lifecycle_state_code: Version::LIFECYCLE_DELETED).select(:composition_id))
       }
 
+      # Left out: a head whose version is incomplete (#155), a draft waiting to
+      # be confirmed. The default read paths (AQL, the FHIR facade, the EHR
+      # screens) use latest.not_deleted.complete; a host that shows drafts
+      # passes its own scope.
+      scope :complete, lambda {
+        where.not(id: Version.where(lifecycle_state_code: Version::LIFECYCLE_INCOMPLETE).select(:composition_id))
+      }
+
       def to_canonical_hash
         CanonicalSerializer.new(self).call
       end

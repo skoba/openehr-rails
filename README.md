@@ -184,6 +184,36 @@ The name goes into the version's `committer_name`, the id and namespace into
 `OpenehrRails.default_composer_name`. A `composer` in a committed COMPOSITION
 is stored and returned as committed.
 
+#### Entry by proxy: drafts and confirmation
+
+When one person writes a record and another answers for it (a clerk or a
+software agent writes, the responsible clinician confirms), commit the draft
+as an incomplete version and confirm it afterwards:
+
+```ruby
+# The proxy. The host puts the responsible clinician in the COMPOSITION's
+# composer; the committer is the person who typed.
+OpenehrRails::Rm::CompositionCommitter.commit(
+  hash, uid: uid, ehr: ehr, committer: clerk, lifecycle_state: :incomplete,
+  attestation: { attester: doctor, reason: 'confirmation requested', pending: true }
+)
+
+# The clinician. Appends a complete version committed and attested by them;
+# pass composition: to store a corrected composition instead of the draft.
+OpenehrRails::Rm::CompositionCommitter.confirm(uid: uid, attester: doctor, reason: 'confirmed')
+```
+
+A draft is a version whose `lifecycle_state` is incomplete (`553`). **AQL, the
+FHIR facade and the engine's EHR screens leave a record out while its head is
+a draft** (`Rm::Composition.latest.not_deleted.complete`); `GET
+/v1/ehr/:ehr_id/composition/:uid` returns it as stored. A host that shows
+drafts passes its own `composition_scope:` to `OpenehrRails::Aql::Executor`.
+Attestations are rows of `OpenehrRails::Rm::Attestation` (`version.attestations`);
+they need the `add_openehr_rm_attestations` migration, and giving one without
+the table raises. Confirming never rewrites the draft: it stays, with its
+pending attestation, as the earlier version. The engine does not decide who
+may confirm, and does not sign (`proof` is not written).
+
 ### HL7 FHIR R5 facade
 
 The engine also serves a FHIR R5 API under `<mount>/fhir`

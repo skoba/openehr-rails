@@ -76,7 +76,7 @@ module OpenehrRails
       end
 
       def self.runtime_compositions
-        OpenehrRails::Rm::Composition.latest.not_deleted.where(owner_type: nil)
+        OpenehrRails::Rm::Composition.latest.not_deleted.complete.where(owner_type: nil)
       end
 
       def self.rm_available?
